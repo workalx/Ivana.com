@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Іванна — Митець</title>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,700;1,400&family=DM+Mono:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --ink: #0d0d0d;
+      --paper: #f5f0e8;
+      --rust: #c84b2f;
+      --gold: #d4a853;
+      --smoke: #2a2a2a;
+      --mist: rgba(245,240,232,0.07);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--ink);
+      color: var(--paper);
+      font-family: 'DM Mono', monospace;
+      overflow-x: hidden;
+      cursor: none;
+    }
+
+    /* ── CURSOR ── */
+    .cursor {
+      position: fixed; top: 0; left: 0;
+      width: 12px; height: 12px;
+      background: var(--rust);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transition: transform 0.1s ease, width 0.3s, height 0.3s, background 0.3s;
+      transform: translate(-50%,-50%);
+    }
+    .cursor-ring {
+      position: fixed; top: 0; left: 0;
+      width: 36px; height: 36px;
+      border: 1px solid rgba(212,168,83,0.5);
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9998;
+      transition: transform 0.18s ease, width 0.3s, height 0.3s;
+      transform: translate(-50%,-50%);
+    }
+
+    /* ── CANVAS PARTICLES ── */
+    #bgCanvas {
+      position: fixed; inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.35;
+    }
+
+    /* ── NOISE OVERLAY ── */
+    .noise {
+      position: fixed; inset: 0;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+      opacity: 0.04;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* ── WRAPPER ── */
+    .wrapper { position: relative; z-index: 2; }
+
+    /* ── HERO ── */
+    .hero {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-lines {
+      position: absolute; inset: 0;
+      background-image:
+        repeating-linear-gradient(90deg, rgba(245,240,232,0.03) 0 1px, transparent 1px 80px),
+        repeating-linear-gradient(0deg, rgba(245,240,232,0.03) 0 1px, transparent 1px 80px);
+    }
+
+    .hero-inner {
+      text-align: center;
+      position: relative;
+    }
+
+    .hero-tag {
+      font-size: 0.65rem;
+      letter-spacing: 0.35em;
+      color: var(--gold);
+      text-transform: uppercase;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.3s forwards;
+      margin-bottom: 1.2rem;
+    }
+
+    .hero-name {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(3.5rem, 12vw, 9rem);
+      font-weight: 700;
+      line-height: 0.95;
+      letter-spacing: -0.02em;
+      opacity: 0;
+      animation: fadeUp 0.9s 0.55s forwards;
+    }
+
+    .hero-name span {
+      display: block;
+      font-style: italic;
+      color: var(--rust);
+      -webkit-text-stroke: 1px var(--rust);
+    }
+
+    .hero-sub {
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      color: rgba(245,240,232,0.45);
+      margin-top: 2rem;
+      opacity: 0;
+      animation: fadeUp 0.8s 0.85s forwards;
+    }
+
+    .hero-scroll {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+      font-size: 0.6rem;
+      letter-spacing: 0.25em;
+      text-transform: uppercase;
+      color: rgba(245,240,232,0.3);
+      opacity: 0;
+      animation: fadeUp 0.8s 1.4s forwards;
+    }
+    .scroll-line {
+      width: 1px; height: 50px;
+      background: linear-gradient(to bottom, var(--gold), transparent);
+      animation: scrollPulse 2s infinite;
+    }
+
+    /* ── SECTIONS ── */
+    section { padding: 5rem 2rem; }
+
+    .section-label {
+      font-size: 0.6rem;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 3rem;
+      display: flex;
+      align-items: center;
+      gap: 1.2rem;
+    }
+    .section-label::after {
+      content: '';
+      flex: 1; max-width: 80px;
+      height: 1px;
+      background: var(--gold);
+      opacity: 0.4;
+    }
+
+    /* ── ABOUT ── */
+    .about {
+      max-width: 900px;
+      margin: 0 auto;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5rem;
+      align-items: center;
+    }
+
+    @media (max-width: 640px) {
+      .about { grid-template-columns: 1fr; gap: 3rem; }
+    }
+
+    .about-photo-wrap {
+      position: relative;
+    }
+
+    /* ── PHOTO FRAME — brown card style ── */
+    .photo-frame {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 3/4;
+      border-radius: 4px;
+      overflow: visible;
+      border: 3px solid #6b3a2a;
+      box-shadow:
+        0 0 0 6px #3d1f14,
+        0 0 0 8px #7a4530,
+        8px 12px 32px rgba(60,20,10,0.7),
+        0 2px 8px rgba(0,0,0,0.5);
+      background: #1a0e08;
+    }
+
+    /* warm gradient overlay on photo */
+    .photo-frame::after {
+      content: '';
+      position: absolute; inset: 0;
+      background: linear-gradient(160deg, rgba(107,58,42,0.18) 0%, transparent 55%);
+      pointer-events: none;
+      z-index: 2;
+      border-radius: 2px;
+    }
+
+    /* gold corner nails */
+    .photo-frame::before {
+      content: '';
+      position: absolute;
+      inset: -2px;
+      border-radius: 4px;
+      background:
+        radial-gradient(circle 5px at 8px 8px, #d4a853 60%, transparent 61%),
+        radial-gradient(circle 5px at calc(100% - 8px) 8px, #d4a853 60%, transparent 61%),
+        radial-gradient(circle 5px at 8px calc(100% - 8px), #d4a853 60%, transparent 61%),
+        radial-gradient(circle 5px at calc(100% - 8px) calc(100% - 8px), #d4a853 60%, transparent 61%);
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .photo-placeholder {
+      width: 100%; height: 100%;
+      display: block;
+      overflow: hidden;
+      border-radius: 2px;
+    }
+
+    /* actual photo */
+    .photo-placeholder img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+      border-radius: 2px;
+      filter: sepia(0.08) contrast(1.04);
+      transition: transform 0.6s cubic-bezier(0.4,0,0.2,1), filter 0.6s;
+    }
+    .photo-frame:hover .photo-placeholder img {
+      transform: scale(1.04);
+      filter: sepia(0) contrast(1.06);
+    }
+
+    .photo-deco {
+      position: absolute;
+      top: -14px; right: -14px;
+      width: 100%; height: 100%;
+      border: 2px solid rgba(107,58,42,0.45);
+      border-radius: 4px;
+      z-index: -1;
+      box-shadow: 4px 6px 16px rgba(40,10,5,0.4);
+    }
+
+    .about-text h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2rem, 4vw, 3rem);
+      font-weight: 400;
+      line-height: 1.2;
+      margin-bottom: 1.5rem;
+    }
+    .about-text h2 em {
+      font-style: italic;
+      color: var(--rust);
+    }
+    .about-text p {
+      font-size: 0.82rem;
+      line-height: 1.9;
+      color: rgba(245,240,232,0.6);
+    }
+
+    /* ── FACTS ── */
+    .facts {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .facts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1px;
+      border: 1px solid rgba(245,240,232,0.07);
+    }
+    .fact-card {
+      padding: 2.5rem 2rem;
+      background: var(--mist);
+      position: relative;
+      overflow: hidden;
+      transition: background 0.4s;
+    }
+    .fact-card::before {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0;
+      width: 100%; height: 2px;
+      background: linear-gradient(90deg, var(--rust), var(--gold));
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform 0.5s cubic-bezier(0.4,0,0.2,1);
+    }
+    .fact-card:hover { background: rgba(245,240,232,0.05); }
+    .fact-card:hover::before { transform: scaleX(1); }
+
+    .fact-num {
+      font-family: 'Playfair Display', serif;
+      font-size: 3.5rem;
+      font-weight: 700;
+      color: var(--rust);
+      line-height: 1;
+      margin-bottom: 0.6rem;
+      opacity: 0.8;
+    }
+    .fact-label {
+      font-size: 0.7rem;
+      letter-spacing: 0.15em;
+      text-transform: uppercase;
+      color: rgba(245,240,232,0.4);
+    }
+    .fact-icon {
+      font-size: 2rem;
+      margin-bottom: 0.8rem;
+    }
+
+    /* ── INTERESTS ── */
+    .interests {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+    .interest-list {
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+    .interest-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1.6rem 0;
+      border-bottom: 1px solid rgba(245,240,232,0.08);
+      cursor: default;
+      transition: padding-left 0.4s cubic-bezier(0.4,0,0.2,1);
+      position: relative;
+      overflow: hidden;
+    }
+    .interest-item::after {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--rust);
+      transform: scaleY(0);
+      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+    }
+    .interest-item:hover { padding-left: 1.5rem; }
+    .interest-item:hover::after { transform: scaleY(1); }
+
+    .interest-name {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.4rem, 3vw, 2rem);
+      font-weight: 400;
+    }
+    .interest-meta {
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      color: rgba(245,240,232,0.3);
+      text-transform: uppercase;
+    }
+
+    /* ── CONTACTS ── */
+    .contacts {
+      max-width: 900px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .contacts h2 {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      font-weight: 700;
+      font-style: italic;
+      margin-bottom: 3rem;
+      color: var(--paper);
+    }
+    .contacts h2 span { color: var(--rust); }
+
+    .contact-links {
+      display: flex;
+      gap: 1.5rem;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    .contact-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.8rem;
+      padding: 1rem 2.5rem;
+      border: 1px solid rgba(245,240,232,0.15);
+      text-decoration: none;
+      color: var(--paper);
+      font-size: 0.75rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      transition: all 0.4s;
+      position: relative;
+      overflow: hidden;
+    }
+    .contact-link::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: var(--rust);
+      transform: translateY(101%);
+      transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+      z-index: -1;
+    }
+    .contact-link:hover { border-color: var(--rust); }
+    .contact-link:hover::before { transform: translateY(0); }
+
+    /* ── FOOTER ── */
+    footer {
+      border-top: 1px solid rgba(245,240,232,0.07);
+      padding: 2rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.6rem;
+      letter-spacing: 0.2em;
+      color: rgba(245,240,232,0.2);
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* ── REVEAL ANIMATIONS ── */
+    .reveal {
+      opacity: 0;
+      transform: translateY(30px);
+      transition: opacity 0.8s cubic-bezier(0.4,0,0.2,1), transform 0.8s cubic-bezier(0.4,0,0.2,1);
+    }
+    .reveal.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .reveal-delay-1 { transition-delay: 0.1s; }
+    .reveal-delay-2 { transition-delay: 0.2s; }
+    .reveal-delay-3 { transition-delay: 0.3s; }
+    .reveal-delay-4 { transition-delay: 0.4s; }
+
+    /* ── KEYFRAMES ── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(24px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes scrollPulse {
+      0%, 100% { opacity: 0.4; transform: scaleY(1); }
+      50%       { opacity: 1;   transform: scaleY(1.15); }
+    }
+
+    /* ── BRUSH STROKE SVG ACCENT ── */
+    .brush-accent {
+      position: absolute;
+      pointer-events: none;
+      opacity: 0.06;
+    }
+  </style>
+</head>
+<body>
+
+<canvas id="bgCanvas"></canvas>
+<div class="noise"></div>
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+
+<div class="wrapper">
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-lines"></div>
+
+    <!-- decorative brush SVG -->
+    <svg class="brush-accent" style="top:-10%;right:-5%;width:50vw" viewBox="0 0 400 200" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M20 180 Q120 20 380 50" stroke="#c84b2f" stroke-width="60" stroke-linecap="round" fill="none"/>
+    </svg>
+
+    <div class="hero-inner">
+      <p class="hero-tag">✦ Митець · Художниця · Мрійниця ✦</p>
+      <h1 class="hero-name">
+        Іванна<br>
+        <span>— 20 років</span>
+      </h1>
+      <p class="hero-sub">Малюю. Творю. Живу повно.</p>
+    </div>
+
+    <div class="hero-scroll">
+      <div class="scroll-line"></div>
+      <span>scroll</span>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section style="padding: 6rem 2rem;">
+    <div class="about">
+      <div class="about-photo-wrap reveal">
+        <div class="photo-frame">
+          <div class="photo-placeholder">
+           <img src="Logo.html/iva.jpg" alt="">
+          </div>
+        </div>
+        <div class="photo-deco"></div>
+      </div>
+
+      <div class="about-text">
+        <div class="section-label reveal">Про мене</div>
+        <h2 class="reveal reveal-delay-1">
+          Привіт, я<br><em>Іванна</em>
+        </h2>
+        <p class="reveal reveal-delay-2">
+          Митець душею та руками — я малюю те, що відчуваю. Навчаюся в школі, але мистецтво давно стало моєю другою мовою. Вільний час? Гаряча кава в руках, добра компанія і партія UNO, де ніхто не перемагає без бою.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- FACTS -->
+  <section>
+    <div class="facts">
+      <div class="section-label reveal">Факти</div>
+      <div class="facts-grid">
+        <div class="fact-card reveal">
+          <div class="fact-icon">🎨</div>
+          <div class="fact-num">∞</div>
+          <div class="fact-label">Ескізів у голові</div>
+        </div>
+        <div class="fact-card reveal reveal-delay-1">
+          <div class="fact-icon">☕</div>
+          <div class="fact-num">1+</div>
+          <div class="fact-label">Чашки кави на день</div>
+        </div>
+        <div class="fact-card reveal reveal-delay-2">
+          <div class="fact-icon">🃏</div>
+          <div class="fact-num">UNO</div>
+          <div class="fact-label">Улюблена гра</div>
+        </div>
+        <div class="fact-card reveal reveal-delay-3">
+          <div class="fact-icon">✨</div>
+          <div class="fact-num">20</div>
+          <div class="fact-label">Років натхнення</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- INTERESTS -->
+  <section>
+    <div class="interests">
+      <div class="section-label reveal">Що мене надихає</div>
+      <div class="interest-list">
+        <div class="interest-item reveal">
+          <span class="interest-name">Малювання</span>
+          <span class="interest-meta">Душа / Пристрасть</span>
+        </div>
+        <div class="interest-item reveal reveal-delay-1">
+          <span class="interest-name">Кава &amp; Розмови</span>
+          <span class="interest-meta">Ранок / Ритуал</span>
+        </div>
+        <div class="interest-item reveal reveal-delay-2">
+          <span class="interest-name">UNO з друзями</span>
+          <span class="interest-meta">Вечір / Сміх</span>
+        </div>
+        <div class="interest-item reveal reveal-delay-3">
+          <span class="interest-name">Нові ідеї</span>
+          <span class="interest-meta">Завжди / Скрізь</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CONTACTS -->
+  <section>
+    <div class="contacts">
+      <div class="section-label reveal" style="justify-content:center">Зв'язок</div>
+      <h2 class="reveal reveal-delay-1">
+        Напиши <span>мені</span>
+      </h2>
+      <div class="contact-links">
+        <a class="contact-link reveal reveal-delay-2"
+           href="https://www.instagram.com/soul_eater_so_stfd?igsh=bDU1NG8xaTRqNzFi"
+           target="_blank" rel="noopener">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163c-3.259 0-3.667.014-4.947.072-4.358.2-6.78 2.618-6.98 6.98-.059 1.281-.073 1.689-.073 4.948 0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98 1.281.058 1.689.072 4.948.072 3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98-1.281-.059-1.69-.073-4.949-.073zm0 5.838c-3.403 0-6.162 2.759-6.162 6.162s2.759 6.163 6.162 6.163 6.162-2.759 6.162-6.163c0-3.403-2.759-6.162-6.162-6.162zm0 10.162c-2.209 0-4-1.79-4-4 0-2.209 1.791-4 4-4s4 1.791 4 4c0 2.21-1.791 4-4 4zm6.406-11.845c-.796 0-1.441.645-1.441 1.44s.645 1.44 1.441 1.44c.795 0 1.439-.645 1.439-1.44s-.644-1.44-1.439-1.44z"/></svg>
+          Instagram
+        </a>
+        <a class="contact-link reveal reveal-delay-3"
+           href="https://t.me/Kiromiln"
+           target="_blank" rel="noopener">
+          <svg width="16" height="16" fill="currentColor" viewBox="0 0 24 24"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+          Telegram
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span>© 2025 Іванна</span>
+    <span>Митець · Художниця</span>
+  </footer>
+
+</div><!-- /wrapper -->
+
+<script>
+/* ── CURSOR ── */
+const cursor = document.getElementById('cursor');
+const ring   = document.getElementById('cursorRing');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.transform = `translate(${mx}px,${my}px) translate(-50%,-50%)`;
+});
+
+(function animRing() {
+  rx += (mx - rx) * 0.12;
+  ry += (my - ry) * 0.12;
+  ring.style.transform = `translate(${rx}px,${ry}px) translate(-50%,-50%)`;
+  requestAnimationFrame(animRing);
+})();
+
+document.querySelectorAll('a, button, .fact-card, .interest-item').forEach(el => {
+  el.addEventListener('mouseenter', () => {
+    cursor.style.width  = '20px';
+    cursor.style.height = '20px';
+    cursor.style.background = 'var(--gold)';
+    ring.style.width  = '56px';
+    ring.style.height = '56px';
+  });
+  el.addEventListener('mouseleave', () => {
+    cursor.style.width  = '12px';
+    cursor.style.height = '12px';
+    cursor.style.background = 'var(--rust)';
+    ring.style.width  = '36px';
+    ring.style.height = '36px';
+  });
+});
+
+/* ── CANVAS PARTICLES ── */
+const canvas = document.getElementById('bgCanvas');
+const ctx    = canvas.getContext('2d');
+let W, H, particles = [];
+
+function resize() {
+  W = canvas.width  = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+resize();
+window.addEventListener('resize', resize);
+
+function Particle() {
+  this.reset = function() {
+    this.x  = Math.random() * W;
+    this.y  = Math.random() * H;
+    this.r  = Math.random() * 1.2 + 0.3;
+    this.vx = (Math.random() - 0.5) * 0.3;
+    this.vy = (Math.random() - 0.5) * 0.3;
+    this.a  = Math.random() * 0.5 + 0.1;
+    const palette = ['#c84b2f','#d4a853','#f5f0e8'];
+    this.c = palette[Math.floor(Math.random() * palette.length)];
+  };
+  this.reset();
+}
+
+for (let i = 0; i < 90; i++) particles.push(new Particle());
+
+function drawParticles() {
+  ctx.clearRect(0, 0, W, H);
+  particles.forEach(p => {
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+    ctx.fillStyle = p.c;
+    ctx.globalAlpha = p.a;
+    ctx.fill();
+    p.x += p.vx; p.y += p.vy;
+    if (p.x < 0 || p.x > W || p.y < 0 || p.y > H) p.reset();
+  });
+  ctx.globalAlpha = 1;
+  requestAnimationFrame(drawParticles);
+}
+drawParticles();
+
+/* ── SCROLL REVEAL ── */
+const revealEls = document.querySelectorAll('.reveal');
+const io = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+  });
+}, { threshold: 0.12 });
+revealEls.forEach(el => io.observe(el));
+
+/* ── TILT on fact cards ── */
+document.querySelectorAll('.fact-card').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const rect = card.getBoundingClientRect();
+    const x = (e.clientX - rect.left) / rect.width  - 0.5;
+    const y = (e.clientY - rect.top)  / rect.height - 0.5;
+    card.style.transform = `perspective(600px) rotateY(${x*12}deg) rotateX(${-y*12}deg) scale(1.03)`;
+  });
+  card.addEventListener('mouseleave', () => {
+    card.style.transform = 'perspective(600px) rotateY(0deg) rotateX(0deg) scale(1)';
+    card.style.transition = 'transform 0.5s ease';
+  });
+});
+</script>
+</body>
+</html>
